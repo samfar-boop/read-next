@@ -244,7 +244,7 @@ function route(){if(!N.length)return;const h=location.hash,v=h.startsWith('#list
   if(v==='Find')runFind();else if(v==='Web')resize();else if(v==='List')renderList();else ladderDefaults()}
 addEventListener('hashchange',route);
 
-const find=v=>{v=(v||'').trim().toLowerCase();if(!v)return -1;if(titleIdx.has(v))return titleIdx.get(v);const i=byPop.find(k=>N[k].t.toLowerCase().includes(v)||N[k].a.toLowerCase().includes(v));return i===undefined?-1:i};
+const find=v=>{v=(v||'').trim().toLowerCase();if(!v)return -1;const sv=sk(v),ser=sv?byPop.find(k=>N[k].s&&sk(N[k].s)===sv):undefined;if(ser!==undefined&&(!titleIdx.has(v)||N[ser].n>N[titleIdx.get(v)].n))return ser;if(titleIdx.has(v))return titleIdx.get(v);const i=byPop.find(k=>N[k].t.toLowerCase().includes(v)||N[k].a.toLowerCase().includes(v));return i===undefined?-1:i};
 // neighbours from the similarity table: [{to,cos,p}]
 function near(i){if(!NEAR)return[];const o=[],base=i*K*4;for(let j=0;j<K;j++){const q=base+j*4;o.push({to:NEAR[q]|NEAR[q+1]<<8,cos:NEAR[q+2]/400,p:NEAR[q+3]})}return o}
 
@@ -310,7 +310,7 @@ function draw(){
   const star=(i,ring)=>{const n=N[i],x=sx(n.x),y=sy(n.y),r=rad(n)*zs;ctx.fillStyle=hexA(COL[n.g],.28);ctx.beginPath();ctx.arc(x,y,r*2.3+3,0,7);ctx.fill();
     ctx.fillStyle=COL[n.g];ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();if(ring){ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,r+4,0,7);ctx.stroke()}};
   let fn=[];
-  if(focus>=0){fn=webNb(focus).slice(0,12);fn.forEach(e=>curve(focus,e.to,hexA(COL[N[e.to].g],.95),1.6))}
+  if(focus>=0){fn=webNb(focus).slice(0,18);fn.forEach(e=>curve(focus,e.to,hexA(COL[N[e.to].g],.95),1.6))}
   const segs=[];for(let i=0;i<path.length-1;i++)segs.push(curve(path[i],path[i+1],'#ffe066',3));
   fn.forEach(e=>{star(e.to);shown.add(e.to)});path.forEach(i=>{star(i);shown.add(i)});if(focus>=0){star(focus,focus===sel);shown.add(focus)}
   if(segs.length&&!reduce){const t=(performance.now()-t0)/650%segs.length,i=Math.floor(t),f=t-i,[x1,y1,mx,my,x2,y2]=segs[i];
@@ -348,11 +348,11 @@ function select(i,move){sel=i;if(i>=0&&move){const n=N[i];view.s=Math.max(view.s
 function info(){
   const el=$('#info');
   if(sel<0){el.innerHTML=`<h2>Pick a book</h2><p class="empty">Tap any star or search above. Books that share lots of readers pull together, so shelves form clusters, and lines between clusters are the surprising jumps. Set an age at the top to show only books that suit it.</p>`;return}
-  const n=N[sel],l=webNb(sel).slice(0,12);
+  const n=N[sel],all=webNb(sel),mine=e=>N[e.to].a===n.a||(n.s&&sk(N[e.to].s)===sk(n.s)),l=all.filter(e=>!mine(e)).slice(0,16),own=all.filter(mine).slice(0,6);
   el.innerHTML=`<div class="infotop">${cover(sel)}<div><h2>${esc(n.t)}</h2><p class="by">${esc(n.a)}${n.year?', '+(n.year<0?(-n.year)+' BC':n.year):''}</p></div></div>
    <div class="meta">${pill(COL[n.g],SH[n.g])}${pill('',bandLabel(n))}${n.n?pill('',n.r.toFixed(2)+' average')+pill('',fmt(n.n)+' ratings'):pill('','Added by hand')}</div>
    ${n.s?`<p class="by">Series: ${esc(n.s)}</p>`:''}
-   <h3>${n.n?'Fans of this book also loved':'Books with similar themes and age'}${age!==null?' (suits the age you picked)':''}</h3><div class="list">${l.map(e=>{const m=N[e.to];return `<button class="lk" data-i="${e.to}" type="button"><b>${esc(m.t)}</b><span>${esc(m.a)} · ${SH[m.g]}</span><em>${e.p===null?'':e.p===255?'theme':e.p+'%'}</em></button>`}).join('')||'<p class="empty">No close matches suit this age.</p>'}</div>
+   <h3>${n.n?'Fans of this book also loved':'Books with similar themes and age'}${age!==null?' (suits the age you picked)':''}</h3>${own.length?`<p class="small" style="margin:0 0 6px">Same author or series: ${own.map(e=>`<button class="linkbtn" type="button" data-i="${e.to}" data-go>${esc(N[e.to].t)}</button>`).join(' · ')}</p>`:''}<div class="list">${l.map(e=>{const m=N[e.to];return `<button class="lk" data-i="${e.to}" type="button"><b>${esc(m.t)}</b><span>${esc(m.a)} · ${SH[m.g]}</span><em>${e.p===null?'':e.p===255?'theme':e.p+'%'}</em></button>`}).join('')||'<p class="empty">No close matches suit this age.</p>'}</div>
    <p class="small">% = share of this book's fans who also rated that one 4 or 5 stars. "theme" = a hand-added book matched on themes and age, as it has no reader ratings.</p>
    <p class="lnk">${links(sel)}</p>
    <div class="row"><button class="btn" type="button" id="asFrom">Start a journey here</button><button class="btn" type="button" id="toFind">Find more like this</button></div>
@@ -362,7 +362,7 @@ function info(){
   $('#asFrom').onclick=()=>{$('#from').value=n.t;$('#to').focus()};
   $('#toFind').onclick=()=>{if(!loved.includes(sel))loved.push(sel);save();renderLoved();location.hash='find'};
 }
-$('#info').addEventListener('click',e=>{const b=e.target.closest('.lk');if(b)select(+b.dataset.i,true)});
+$('#info').addEventListener('click',e=>{const b=e.target.closest('.lk,[data-go]');if(b)select(+b.dataset.i,true)});
 $('#q').addEventListener('change',e=>{const i=find(e.target.value);if(i>=0)select(i,true)});
 $('#q').addEventListener('keydown',e=>{if(e.key==='Enter'){const i=find(e.target.value);if(i>=0)select(i,true)}});
 
@@ -594,7 +594,7 @@ fetch('web.json').then(r=>r.json()).then(d=>{
   byPop=N.map((_,i)=>i).sort((a,b)=>N[b].n-N[a].n);byPop.forEach(i=>{const k=N[i].t.toLowerCase();if(!titleIdx.has(k))titleIdx.set(k,i)});
   $('#sB').textContent=N.length.toLocaleString();$('#sL').textContent=E.length.toLocaleString();
   const suggest=v=>{v=v.trim().toLowerCase();if(v.length<2){$('#titles').innerHTML='';return}const a=[],b=[];
-    for(const i of byPop){const t=N[i].t.toLowerCase();if(t.startsWith(v))a.push(i);else if(b.length<40&&(t.includes(v)||N[i].a.toLowerCase().includes(v)))b.push(i);if(a.length>=40)break}
+    for(const i of byPop){const t=N[i].t.toLowerCase();if(t.startsWith(v)||(N[i].s&&N[i].s.toLowerCase().startsWith(v)))a.push(i);else if(b.length<40&&(t.includes(v)||N[i].a.toLowerCase().includes(v)))b.push(i);if(a.length>=40)break}
     $('#titles').innerHTML=a.concat(b).slice(0,40).map(i=>`<option value="${esc(N[i].t)}">${esc(N[i].a)}</option>`).join('')};
   document.addEventListener('input',e=>{if(e.target.matches&&e.target.matches('input[list="titles"]'))suggest(e.target.value)});
   const cnt=g=>N.filter(n=>n.g===g).length;
